@@ -1088,11 +1088,11 @@ function App() {
           {tab==="budget" && (
             <>
               <div className="section-title">月別 予算対比表（2026年度）</div>
-              <div className="table-wrap" style={{maxHeight:"72vh",overflowY:"auto"}}>
-                <table className="budget-table">
+              <div className="table-wrap" style={{maxHeight:"72vh",overflowY:"auto",overflowX:"auto"}}>
+                <table className="budget-table" style={{borderCollapse:"separate",borderSpacing:0}}>
                   <thead style={{position:"sticky",top:0,zIndex:10}}>
                     <tr>
-                      <th rowSpan={2} style={{minWidth:80,position:"sticky",top:0,background:"var(--bg)",zIndex:11}}>月</th>
+                      <th rowSpan={2} style={{minWidth:100,position:"sticky",left:0,top:0,background:"var(--bg)",zIndex:12,boxShadow:"2px 0 4px rgba(0,0,0,.08)"}}>月</th>
                       <th rowSpan={2} style={{minWidth:60,position:"sticky",top:0,background:"var(--bg)",zIndex:11,textAlign:"center"}}>確定</th>
                       <th colSpan={3} style={{textAlign:"center",borderBottom:"1px solid var(--border)",background:"#f8fafc",color:"var(--text2)"}}>予　算　<span style={{fontSize:10,fontWeight:400,color:"var(--muted)"}}>（単位：千円）</span></th>
                       <th colSpan={4} style={{textAlign:"center",borderBottom:"1px solid var(--border)",color:"var(--green)",background:"var(--bg)"}}>実　績</th>
@@ -1176,7 +1176,7 @@ function App() {
                         };
                         return(<>
                           <tr key={key} style={closed?{background:"#fff8f8"}:{}}>
-                          <td style={{fontWeight:600,color:closed?"var(--red)":"var(--text)"}}>{label}{closed&&<span style={{marginLeft:5,fontSize:10,fontWeight:700,color:"var(--red)"}}>確定</span>}</td>
+                          <td style={{fontWeight:600,color:closed?"var(--red)":"var(--text)",position:"sticky",left:0,background:closed?"#fff8f8":"var(--white)",zIndex:3,boxShadow:"2px 0 4px rgba(0,0,0,.08)"}}>{label}{closed&&<span style={{marginLeft:5,fontSize:10,fontWeight:700,color:"var(--red)"}}>確定</span>}</td>
                           <td style={{textAlign:"center"}}>
                             {closed ? (
                               <button onClick={()=>openUnlockModal(key)} style={{padding:"4px 8px",fontSize:10,fontWeight:700,borderRadius:6,cursor:"pointer",border:"1.5px solid var(--red)",background:"#fff0f0",color:"var(--red)"}}>🔓解除</button>
@@ -1199,7 +1199,10 @@ function App() {
                         {/* 乖離理由行 - 確定済み月のみ表示 */}
                         {closed && (
                           <tr style={{background:"#fffdf0",borderBottom:"2px solid #fde68a"}}>
-                            <td colSpan={13} style={{padding:"8px 16px"}}>
+                            <td style={{position:"sticky",left:0,background:"#fffdf0",zIndex:3,padding:"8px 16px",minWidth:100,boxShadow:"2px 0 4px rgba(0,0,0,.08)"}}>
+                              <span style={{fontSize:10,fontWeight:700,color:"#92400e",whiteSpace:"nowrap"}}>📝 乖離理由</span>
+                            </td>
+                            <td colSpan={12} style={{padding:"8px 16px"}}>
                               <RemarkCell monthKey={key} value={closeRemarks[key]||""} onSave={saveCloseRemarks} allRemarks={closeRemarks}/>
                             </td>
                           </tr>
@@ -1208,7 +1211,7 @@ function App() {
                         </>);
                       };
                       const SummaryRow=({label,g,bg,borderTop,isTotal})=>(<tr style={{background:bg,borderTop:borderTop||"none"}}>
-                        <td style={{fontWeight:isTotal?900:700,fontSize:isTotal?13:12,color:isTotal?"var(--green)":label.includes("下期")?"#0369a1":"#059669",whiteSpace:"nowrap"}}>{label}</td>
+                        <td style={{fontWeight:isTotal?900:700,fontSize:isTotal?13:12,color:isTotal?"var(--green)":label.includes("下期")?"#0369a1":"#059669",whiteSpace:"nowrap",position:"sticky",left:0,background:bg,zIndex:3,boxShadow:"2px 0 4px rgba(0,0,0,.08)"}}>{label}</td>
                         <td></td>
                         <td style={{background:isTotal?"#dcfce7":"#f1f5f9"}} colSpan={2}><span style={{fontFamily:"'DM Mono',monospace",fontWeight:700,fontSize:11,color:"var(--text2)"}}>G:{fmtK(g.bGas)} 工:{fmtK(g.bKougu)}</span></td>
                         <td style={{borderRight:"2px solid var(--border)",background:isTotal?"#dcfce7":"#f1f5f9"}}><span style={{fontFamily:"'DM Mono',monospace",fontWeight:900,fontSize:isTotal?13:11,color:isTotal?"var(--green)":"var(--text2)"}}>{fmtK(g.bTotal)}</span></td>
