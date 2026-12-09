@@ -320,13 +320,34 @@ const lsGet = key => { try { const v=localStorage.getItem(key); return v?JSON.pa
 const lsSet = (key,val) => { try { localStorage.setItem(key,JSON.stringify(val)); } catch {} };
 
 // スプレッドシートからロード
+// 合言葉（この端末に一度入れれば覚えておく）
+function getPass() {
+  let p = '';
+  try { p = localStorage.getItem('he_pass') || ''; } catch {}
+  if (!p) {
+    p = (window.prompt('合言葉を入力してください') || '').trim();
+    if (p) { try { localStorage.setItem('he_pass', p); } catch {} }
+  }
+  return p;
+}
+function authFailed() {
+  try { localStorage.removeItem('he_pass'); } catch {}
+  alert('合言葉が違います。ページを読み込み直して、もう一度入力してください。');
+}
 function gasLoad() {
-  return fetch(GAS_URL + '?action=load', { redirect: 'follow' })
+  return fetch(GAS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ action: 'load', pass: getPass() }),
+    redirect: 'follow',
+  })
     .then(r => r.text())
     .then(text => {
       const match = text.match(/\{[\s\S]*\}/);
       if (!match) throw new Error('no JSON in response');
-      return JSON.parse(match[0]);
+      const data = JSON.parse(match[0]);
+      if (data.error === 'auth') { authFailed(); throw new Error('auth'); }
+      return data;
     });
 }
 // POSTで保存（JSON body）
@@ -334,13 +355,15 @@ function saveKey(key, val) {
   return fetch(GAS_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain' },
-    body: JSON.stringify({ action: 'save_each', key, val }),
+    body: JSON.stringify({ action: 'save_each', key, val, pass: getPass() }),
     redirect: 'follow',
   }).then(r => r.text())
     .then(text => {
       const match = text.match(/\{[\s\S]*\}/);
       if (!match) throw new Error('no JSON');
-      return JSON.parse(match[0]);
+      const res = JSON.parse(match[0]);
+      if (res.error === 'auth') authFailed();
+      return res;
     })
     .catch(e => { console.error('saveKey failed:', key, e); });
 }
