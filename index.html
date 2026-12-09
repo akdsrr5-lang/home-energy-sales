@@ -320,13 +320,14 @@ const lsGet = key => { try { const v=localStorage.getItem(key); return v?JSON.pa
 const lsSet = (key,val) => { try { localStorage.setItem(key,JSON.stringify(val)); } catch {} };
 
 // スプレッドシートからロード
-// 合言葉（この端末に一度入れれば覚えておく）
+// 合言葉（入力から1時間はこの端末で覚えておく。ページを開いた時点で1時間を過ぎていたら聞き直す）
+(function () { try { if (Date.now() - Number(localStorage.getItem('he_passAt') || 0) > 3600000) localStorage.removeItem('he_pass'); } catch {} })();
 function getPass() {
   let p = '';
   try { p = localStorage.getItem('he_pass') || ''; } catch {}
   if (!p) {
     p = (window.prompt('合言葉を入力してください') || '').trim();
-    if (p) { try { localStorage.setItem('he_pass', p); } catch {} }
+    if (p) { try { localStorage.setItem('he_pass', p); localStorage.setItem('he_passAt', String(Date.now())); } catch {} }
   }
   return p;
 }
