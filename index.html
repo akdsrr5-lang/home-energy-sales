@@ -326,24 +326,42 @@ const lsSet = (key,val) => { try { localStorage.setItem(key,JSON.stringify(val))
 // スプレッドシートからロード
 // 合言葉（入力から1時間はこの端末で覚えておく。ページを開いた時点で1時間を過ぎていたら聞き直す）
 (function () { try { if (Date.now() - Number(localStorage.getItem('he_passAt') || 0) > 3600000) localStorage.removeItem('he_pass'); } catch {} })();
+// 全角や大文字で入力されても通るようにそろえる
+function normPass(p) { return String(p || '').normalize('NFKC').replace(/\s/g, '').toLowerCase(); }
+let passMsg = '合言葉を入力してください';
 function getPass() {
   let p = '';
   try { p = localStorage.getItem('he_pass') || ''; } catch {}
   if (!p) {
-    p = (window.prompt('合言葉を入力してください') || '').trim();
+    p = normPass(window.prompt(passMsg) || '');
     if (p) { try { localStorage.setItem('he_pass', p); localStorage.setItem('he_passAt', String(Date.now())); } catch {} }
   }
-  return p;
+  return normPass(p);
+}
+// 合言葉が確認できないときは、この端末に残っている売上データも消して画面を閉じる
+const HE_DATA_KEYS = ['he_properties','he_budgets','he_gas','he_budgetlocks','he_closedmonths','he_closeremarks','he_gasusage'];
+function lockScreen(text) {
+  try { localStorage.removeItem('he_pass'); HE_DATA_KEYS.forEach(k => localStorage.removeItem(k)); } catch {}
+  if (document.getElementById('heLock')) return;
+  const d = document.createElement('div'); d.id = 'heLock';
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f4f6fb;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:inherit;padding:24px;text-align:center';
+  const m = document.createElement('div'); m.style.cssText = 'font-size:16px;color:#334155;line-height:1.7'; m.textContent = text;
+  const b = document.createElement('button'); b.textContent = 'もう一度入力する';
+  b.style.cssText = 'padding:12px 28px;font-size:16px;font-weight:700;border-radius:10px;border:0;background:#4f46e5;color:#fff;cursor:pointer';
+  b.onclick = () => location.reload();
+  d.append(m, b); document.body.append(d);
 }
 function authFailed() {
   try { localStorage.removeItem('he_pass'); } catch {}
-  alert('合言葉が違います。ページを読み込み直して、もう一度入力してください。');
+  lockScreen('合言葉が確認できませんでした。');
 }
-function gasLoad() {
+function gasLoad(tries = 0) {
+  const pass = getPass();
+  if (!pass) { lockScreen('売上管理を見るには合言葉が必要です。'); return Promise.reject(new Error('auth')); }
   return fetch(GAS_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain' },
-    body: JSON.stringify({ action: 'load', pass: getPass() }),
+    body: JSON.stringify({ action: 'load', pass }),
     redirect: 'follow',
   })
     .then(r => r.text())
@@ -351,7 +369,13 @@ function gasLoad() {
       const match = text.match(/\{[\s\S]*\}/);
       if (!match) throw new Error('no JSON in response');
       const data = JSON.parse(match[0]);
-      if (data.error === 'auth') { authFailed(); throw new Error('auth'); }
+      if (data.error === 'auth') {
+        // 違っていたら、その場でもう一度聞く（3回まで）
+        try { localStorage.removeItem('he_pass'); } catch {}
+        if (tries < 2) { passMsg = '合言葉が違います。もう一度入力してください'; return gasLoad(tries + 1); }
+        authFailed(); throw new Error('auth');
+      }
+      passMsg = '合言葉を入力してください';
       return data;
     });
 }
@@ -595,7 +619,9 @@ function App() {
   const [syncing, setSyncing]   = useState(false);
 
   useEffect(() => {
-    // まずlocalStorageで即表示（空白画面を防ぐ）
+    // 合言葉が確認済み（1時間以内）のときだけ、この端末の控えを先に表示する
+    let hasPass = false; try { hasPass = !!localStorage.getItem('he_pass'); } catch {}
+    if (hasPass) {
     const p = lsGet("he_properties"); if(p) setProperties(p);
     const b = lsGet("he_budgets");    if(b) setBudgets(b);
     const g = lsGet("he_gas");        if(g) setGasEntries(g);
@@ -603,6 +629,7 @@ function App() {
     const cm = lsGet("he_closedmonths"); if(cm) setClosedMonths(cm);
     const cr = lsGet("he_closeremarks"); if(cr) setCloseRemarks(cr);
     const gu = lsGet("he_gasusage");     if(gu) setGasUsage(gu);
+    }
     // スプレッドシートから最新を取得して必ず上書き
     gasLoad().then(data => {
       if(data.properties) { setProperties(data.properties); lsSet("he_properties", data.properties); }
@@ -618,8 +645,8 @@ function App() {
       if(data.gasUsage)     { setGasUsage(data.gasUsage);         lsSet("he_gasusage",      data.gasUsage); }
     }).catch((e)=>{ 
       console.error('gasLoad failed:', e);
-      // フォールバック：localStorageから読み込む
-      const p = lsGet("he_properties"); if(p) setProperties(p);
+      // 通信エラーのときだけ控えを表示（合言葉が違うときは表示しない）
+      if (e && e.message !== 'auth') { const p = lsGet("he_properties"); if(p) setProperties(p); }
     }).finally(()=>setLoading(false));
   }, []);
 
