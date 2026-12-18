@@ -282,6 +282,10 @@
 </head>
 <body>
 <div id="root"></div>
+<script>
+// プラットホームから開いたとき：URLの#k=の合言葉を受け取って保存し、URLからすぐ消す
+(function(){try{var m=location.hash.match(/(?:^#|&)k=([^&]*)/);if(!m)return;localStorage.setItem("he_pass",decodeURIComponent(m[1]));localStorage.setItem("he_passAt",String(Date.now()));history.replaceState(null,"",location.pathname+location.search);window.__fromPlatform=true;}catch(e){}})();
+</script>
 <script type="text/babel">
 const { useState, useEffect } = React;
 
